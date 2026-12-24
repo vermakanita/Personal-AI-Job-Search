@@ -1,0 +1,100 @@
+{
+  "companies": [
+    {
+      "_id": "6b2ab212a0c646ab06250903",
+      "userId": "6b2ab212a0c646ab062508f6",
+      "name": "Bombay Softwares",
+      "website": "",
+      "careerPage": "",
+      "linkedinUrl": "",
+      "industry": "",
+      "location": "",
+      "companySize": "",
+      "notes": "Created by historical import.",
+      "sourceUrl": "",
+      "verificationStatus": "unverified",
+      "archivedAt": null,
+      "normalizedName": "bombay softwares",
+      "createdAt": "2026-12-22T17:23:30.367Z",
+      "updatedAt": "2026-12-22T17:23:30.367Z",
+      "__v": 0
+    }
+  ],
+  "jobs": [
+    {
+      "_id": "6b2ab212a0c646ab06250907",
+      "userId": "6b2ab212a0c646ab062508f6",
+      "companyId": "6b2ab212a0c646ab06250903",
+      "title": "SDE-1 Node.js",
+      "description": "",
+      "requiredExperienceMin": null,
+      "requiredExperienceMax": null,
+      "requiredSkills": [],
+      "location": "",
+      "workMode": "unknown",
+      "salaryMin": null,
+      "salaryMax": null,
+      "jobUrl": "https://bombaysoftwares.com/careers/sde1",
+      "normalizedJobUrl": "bombaysoftwares.com/careers/sde1",
+      "source": "manual_link",
+      "sourceJobId": "",
+      "jobStatus": "unknown",
+      "jobState": "applied",
+      "lastVerifiedAt": null,
+      "matchScore": null,
+      "matchExplanation": "",
+      "matchingSkills": [],
+      "missingSkills": [],
+      "applicationMethodHint": "",
+      "automationPermitted": false,
+      "notes": "Created by historical import.",
+      "archivedAt": null,
+      "discoveredAt": "2026-12-22T17:23:30.384Z",
+      "normalizedTitle": "sde-1 node.js",
+      "createdAt": "2026-12-22T17:23:30.386Z",
+      "updatedAt": "2026-12-22T17:23:30.386Z",
+      "__v": 0
+    }
+  ],
+  "recruiters": [],
+  "applications": [
+    {
+      "_id": "6b2ab212a0c646ab06250909",
+      "userId": "6b2ab212a0c646ab062508f6",
+      "profileId": "6b2ab212a0c646ab062508f8",
+      "jobId": "6b2ab212a0c646ab06250907",
+      "companyId": "6b2ab212a0c646ab06250903",
+      "recruiterIds": [],
+      "resumeId": null,
+      "status": "Rejected",
+      "statusHistory": [
+        {
+          "status": "Rejected",
+          "note": "Imported from historical tracker",
+          "changedAt": "2026-12-22T17:23:30.407Z"
+        }
+      ],
+      "applicationMethod": "manual",
+      "applicationUrl": "https://bombaysoftwares.com/careers/sde1",
+      "appliedAt": "2025-11-24T00:00:00.000Z",
+      "followUpCount": 0,
+      "maxFollowUps": 2,
+      "lastFollowUpAt": null,
+      "nextFollowUpAt": null,
+      "followUpsPaused": false,
+      "attemptNumber": 1,
+      "supersedesApplicationId": null,
+      "closedReason": "",
+      "notes": "Applied 24 Nov; rejected 26 Nov.",
+      "evidence": "Kanita_Application_Log.md",
+      "source": "historical_import",
+      "importedFrom": "auto:4ba84a93815d90cd3d0678e8740cd539745651de",
+      "archivedAt": null,
+      "followUpHistory": [],
+      "createdAt": "2026-12-22T17:23:30.417Z",
+      "updatedAt": "2026-12-22T17:23:30.417Z",
+      "__v": 0
+    }
+  ],
+  "interviews": []
+}

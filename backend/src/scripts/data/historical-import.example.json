@@ -1,0 +1,20 @@
+[
+  {
+    "_comment": "TEMPLATE ROW - do not import as-is. Every field below must be verified against your actual tracker/Gmail evidence before it goes into historical-import.json. These sample values are placeholders illustrating the expected shape, not confirmed current status.",
+    "sourceRef": "",
+    "company": "Example Company Pvt Ltd",
+    "role": "Example Role Title",
+    "requiredExperience": "0-2 years",
+    "applicationUrl": "https://example.com/careers/job-123",
+    "hrEmail": "",
+    "hrName": "",
+    "applicationMethod": "email",
+    "applicationStatus": "Applied",
+    "appliedDate": "2025-11-20",
+    "interviewDate": null,
+    "nextFollowUp": null,
+    "followUpsUsed": 0,
+    "notes": "Replace with the real note/evidence from the old tracker or Gmail thread.",
+    "evidence": "e.g. Gmail thread id, or 'Kanita_Application_Log.md row 12'"
+  }
+]
