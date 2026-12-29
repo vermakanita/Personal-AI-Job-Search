@@ -23,12 +23,12 @@ async function runDiscoveryCycle(userId, triggeredBy) {
   const run = await DiscoveryRun.create({ userId, provider: 'adzuna', triggeredBy, status: 'running' });
 
   try {
-    const { newJobs, counts } = await jobDiscoveryService.discoverJobs({ userId, profile, discoveryRunId: run._id });
+    const { jobsToProcess, counts } = await jobDiscoveryService.discoverJobs({ userId, profile, discoveryRunId: run._id });
 
-    const companies = await Company.find({ _id: { $in: newJobs.map((j) => j.companyId) } }).lean();
+    const companies = await Company.find({ _id: { $in: jobsToProcess.map((j) => j.companyId) } }).lean();
     const companiesById = new Map(companies.map((c) => [String(c._id), c]));
 
-    const applyCounts = await autoApplyService.runAutoApplyForJobs({ userId, profile, jobs: newJobs, companiesById });
+    const applyCounts = await autoApplyService.runAutoApplyForJobs({ userId, profile, jobs: jobsToProcess, companiesById });
 
     run.status = 'completed';
     run.completedAt = new Date();
@@ -36,7 +36,7 @@ async function runDiscoveryCycle(userId, triggeredBy) {
       fetched: counts.fetched,
       newJobs: counts.newJobs,
       duplicates: counts.duplicates,
-      matched: newJobs.filter((j) => j.matchScore != null && j.matchScore >= (profile.automation?.matchScoreThreshold ?? 70)).length,
+      matched: jobsToProcess.filter((j) => j.matchScore != null && j.matchScore >= (profile.automation?.matchScoreThreshold ?? 70)).length,
       applied: applyCounts.applied,
       blockedNoEmail: applyCounts.blockedNoEmail,
       skippedLowMatch: applyCounts.skippedLowMatch,
@@ -80,6 +80,9 @@ const listDiscoveredJobs = asyncHandler(async (req, res) => {
   const { page, limit } = req.pagination;
   const filter = { userId: req.user.id, discoveredBy: 'ai_auto', archivedAt: null };
   if (req.query.autoApplyStatus) filter.autoApplyStatus = req.query.autoApplyStatus;
+  // minMatchScore=1 hides both 0% matches and not-yet-scored (null) jobs - neither is
+  // useful noise on this page, since $gte excludes documents where the field is null.
+  if (req.query.minMatchScore) filter.matchScore = { ...filter.matchScore, $gte: Number(req.query.minMatchScore) };
   const [items, total] = await Promise.all([
     Job.find(filter).populate('companyId', 'name').sort({ discoveredAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Job.countDocuments(filter),

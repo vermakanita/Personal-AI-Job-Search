@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.local
+backend/uploads/resumes/*
+!backend/uploads/resumes/.gitkeep
+backend/uploads/import-reports/*
+!backend/uploads/import-reports/.gitkeep
+backend/src/scripts/data/historical-import.json
+dist/
+build/
+coverage/
+*.log
+.DS_Store
+backend/tests/.tmp-uploads/

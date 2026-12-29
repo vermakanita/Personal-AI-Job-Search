@@ -11,6 +11,9 @@ const profileSchema = new mongoose.Schema(
     location: { type: String, trim: true },
     totalExperience: { type: String, trim: true }, // free text, e.g. "2+ years"
     skills: { type: [String], default: [] },
+    linkedinUrl: { type: String, trim: true, default: '' },
+    githubUrl: { type: String, trim: true, default: '' },
+    portfolioUrl: { type: String, trim: true, default: '' },
     targetRoles: { type: [String], default: [] },
     preferredLocations: { type: [String], default: [] },
     workModes: { type: [String], default: [] },

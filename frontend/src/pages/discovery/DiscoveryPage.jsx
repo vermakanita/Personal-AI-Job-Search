@@ -32,7 +32,10 @@ export default function DiscoveryPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['discovery', tab, page],
-    queryFn: () => (tab === 'jobs' ? discoveryApi.listJobs({ page, limit: 20 }) : discoveryApi.listRuns({ page, limit: 20 })),
+    queryFn: () =>
+      tab === 'jobs'
+        ? discoveryApi.listJobs({ page, limit: 20, minMatchScore: 1 })
+        : discoveryApi.listRuns({ page, limit: 20 }),
   });
 
   const runNowMutation = useMutation({

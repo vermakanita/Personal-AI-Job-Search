@@ -55,6 +55,31 @@ describe('aiService - Gemini provider', () => {
   });
 });
 
+describe('aiService - callModelForJson (retries a truncated/malformed response once)', () => {
+  afterEach(() => {
+    delete global.fetch;
+  });
+
+  it('retries once and succeeds when the first response came back truncated', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"a": "truncated mid-strin' }] } }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"a": "complete"}' }] } }] }) });
+
+    const result = await aiService.callModelForJson('prompt');
+
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ a: 'complete' });
+  });
+
+  it('gives up after exhausting retries and surfaces the actual raw response in the error', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"a": "still truncated' }] } }] }) });
+
+    await expect(aiService.callModelForJson('prompt')).rejects.toThrow(/still truncated/);
+    expect(global.fetch).toHaveBeenCalledTimes(2); // 1 initial + 1 retry (maxRetries defaults to 1)
+  });
+});
+
 describe('aiService - provider dispatch', () => {
   it('is not configured when AI_PROVIDER is empty, even with a key set', () => {
     const originalProvider = process.env.AI_PROVIDER;

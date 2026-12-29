@@ -5,7 +5,7 @@ const resumeSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     profileId: { type: mongoose.Schema.Types.ObjectId, ref: 'Profile', required: true },
     name: { type: String, required: true, trim: true },
-    secureFileReference: { type: String, required: true }, // relative path under UPLOAD_DIR, never public
+    secureFileReference: { type: String, required: true }, // "db/<id>" (bytes in ResumeFile), or a path under UPLOAD_DIR for older uploads; never public
     originalFileName: { type: String, required: true },
     fileType: { type: String, required: true }, // mime type
     fileSizeBytes: { type: Number, required: true },

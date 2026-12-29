@@ -152,6 +152,22 @@ describe('Quick Apply - paste a job + HR email, AI tailors the resume and sends'
     expect(application.resumeId.toString()).toBe(res.body.data.tailoredResume._id);
   });
 
+  it('falls back to "Unknown role"/"Unknown company" instead of blocking when the post names neither', async () => {
+    await connectFakeGmail(userId);
+    gmailService.sendEmail.mockResolvedValue({ messageId: 'qa-msg-unknown', threadId: 'qa-thread-unknown' });
+    await createPrimaryResume(userId, profileId);
+
+    const res = await agent.post('/api/quick-apply').send({
+      jobDescription: 'Looking for a freelance developer, HTML/CSS/JS, bug fixing and website development.',
+      hrEmail: 'freelancer-contact@example.com',
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.job.title).toBe('Unknown role');
+    expect(res.body.data.company.name).toBe('Unknown company');
+    expect(res.body.data.application.status).toBe('Applied');
+  });
+
   it('refuses a duplicate active application unless force is set', async () => {
     await connectFakeGmail(userId);
     // Two real sends happen here (the first attempt, then the forced retry)

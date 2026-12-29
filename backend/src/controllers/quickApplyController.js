@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { sendSuccess } = require('../utils/ApiResponse');
@@ -9,14 +7,16 @@ const Job = require('../models/Job');
 const Recruiter = require('../models/Recruiter');
 const Application = require('../models/Application');
 const Resume = require('../models/Resume');
-const env = require('../config/env');
 const { normalizeText } = require('../utils/normalize');
 const { findDuplicateJob, findActiveDuplicateApplication } = require('../services/duplicateService');
 const aiService = require('../services/aiService');
+const jobPostingExtractorService = require('../services/jobPostingExtractorService');
+const socialMessageDraftService = require('../services/socialMessageDraftService');
 const resumeTailorService = require('../services/resumeTailorService');
 const { generateResumePdf } = require('../utils/resumePdfGenerator');
 const aiEmailDraftService = require('../services/aiEmailDraftService');
 const emailSendService = require('../services/emailSendService');
+const { createResumeWithFile } = require('../services/resumeStorageService');
 const { logActivity } = require('../services/activityLogService');
 
 async function findOrCreateCompany(userId, name) {
@@ -51,7 +51,11 @@ async function findOrCreateRecruiter({ userId, companyId, email }) {
  * unconfigured AI never leaves a half-created Job/Application behind.
  */
 const submit = asyncHandler(async (req, res) => {
-  const { jobTitle, companyName, jobDescription, jobUrl, hrEmail, resumeId, force } = req.body;
+  const { jobDescription, jobUrl, hrEmail, resumeId, force } = req.body;
+  // Never write an empty name/title to the DB (Company.name and Job.title are both required) -
+  // fall back to an honest placeholder instead of blocking when the post didn't name either.
+  const jobTitle = req.body.jobTitle || 'Unknown role';
+  const companyName = req.body.companyName || 'Unknown company';
 
   const profile = await Profile.findOne({ userId: req.user.id });
   if (!profile) throw ApiError.badRequest('Create your profile first (Settings) before using Quick Apply.');
@@ -115,25 +119,18 @@ const submit = asyncHandler(async (req, res) => {
     });
     const pdfBuffer = await generateResumePdf(tailored);
 
-    const resumeDir = path.join(path.resolve(env.UPLOAD_DIR), 'resumes');
-    fs.mkdirSync(resumeDir, { recursive: true });
-    const fileName = `${req.user.id}-${Date.now()}-tailored.pdf`;
-    fs.writeFileSync(path.join(resumeDir, fileName), pdfBuffer);
-
     const existingCount = await Resume.countDocuments({ userId: req.user.id, profileId: profile._id });
     const tailoredSummaryText = [tailored.summary, tailored.skills.join(', '), ...(tailored.experience || []).flatMap((e) => e.bullets || [])].filter(Boolean).join('\n');
-    const tailoredResume = await Resume.create({
+    const tailoredResume = await createResumeWithFile({
       userId: req.user.id,
       profileId: profile._id,
       name: `Tailored - ${job.title} at ${company.name}`,
-      secureFileReference: `resumes/${fileName}`,
       originalFileName: `${job.title.replace(/[^a-z0-9]+/gi, '_')}_Resume.pdf`,
       fileType: 'application/pdf',
-      fileSizeBytes: pdfBuffer.length,
       version: existingCount + 1,
       extractedText: tailoredSummaryText,
       isPrimary: false,
-    });
+    }, pdfBuffer);
 
     application.resumeId = tailoredResume._id;
     await application.save();
@@ -200,4 +197,59 @@ const submit = asyncHandler(async (req, res) => {
   }
 });
 
-module.exports = { submit };
+/**
+ * Reads a pasted job-post text (or an uploaded screenshot/PDF of one) and asks AI to pull out
+ * {jobTitle, companyName, jobDescription, jobUrl, hrEmail} - using only what's actually there,
+ * never inventing an email or company. Pure extraction: no DB writes, nothing is sent.
+ */
+const extract = asyncHandler(async (req, res) => {
+  const postText = (req.body.postText || '').trim();
+  if (!postText && !req.file) {
+    throw ApiError.badRequest('Paste the job post text, or upload a screenshot/PDF of it.');
+  }
+
+  aiService.assertConfigured(
+    'Quick Apply requires AI_PROVIDER (anthropic or gemini) and AI_API_KEY to be configured (see README) - it reads the job post and finds the HR email.'
+  );
+
+  const extracted = req.file
+    ? await jobPostingExtractorService.extractFromMedia({ mimeType: req.file.mimetype, base64Data: req.file.buffer.toString('base64') })
+    : await jobPostingExtractorService.extractFromText(postText);
+
+  if (!extracted.jobTitle && !extracted.companyName && !extracted.jobDescription) {
+    throw ApiError.badRequest("Couldn't find a job posting in that - try pasting the text directly, or a clearer screenshot.");
+  }
+
+  sendSuccess(res, 200, extracted);
+});
+
+/**
+ * Drafts a LinkedIn DM and a WhatsApp message for this job - for the candidate to copy and
+ * send themselves. Pure generation: no DB writes, nothing is ever sent on their behalf (this
+ * app has no LinkedIn/WhatsApp integration, and never will scrape or automate either platform).
+ */
+const draftSocial = asyncHandler(async (req, res) => {
+  const { jobTitle, companyName, jobDescription, recruiterName, resumeId } = req.body;
+
+  const profile = await Profile.findOne({ userId: req.user.id });
+  if (!profile) throw ApiError.badRequest('Create your profile first (Settings) before generating outreach messages.');
+
+  // Best-effort: a resume isn't required to draft a message, but when one's on file its real
+  // content (projects, specifics) makes for a far more targeted message than profile.skills alone.
+  const resume = resumeId
+    ? await Resume.findOne({ _id: resumeId, userId: req.user.id, archivedAt: null })
+    : await Resume.findOne({ userId: req.user.id, profileId: profile._id, isPrimary: true, archivedAt: null });
+
+  const drafts = await socialMessageDraftService.draftSocialMessages({
+    profile,
+    jobTitle,
+    companyName,
+    jobDescription,
+    recruiterName,
+    resumeText: resume?.extractedText || '',
+  });
+
+  sendSuccess(res, 200, drafts);
+});
+
+module.exports = { submit, extract, draftSocial };

@@ -14,23 +14,35 @@ async function findOrCreateCompany(userId, name) {
   return company;
 }
 
+async function scoreJob({ profile, job, companyName }) {
+  const match = await aiJobMatchService.matchJob({ profile, job: { title: job.title, companyName, location: job.location, description: job.description } });
+  job.matchScore = match.matchScore;
+  job.matchExplanation = match.explanation;
+  job.matchingSkills = match.matchingSkills;
+  job.missingSkills = match.missingSkills;
+  await job.save();
+}
+
 /**
- * Searches every configured country (default: all 19 Adzuna supports) for
- * the profile's primary target role, saves genuinely new jobs (never a
- * silent duplicate - same rule as manual entry), and scores each with AI.
- * Deliberately one keyword, not several: one call per country already adds
- * up across a worldwide run, and staying within the free ~1,000 calls/month
- * quota matters more than searching every synonym every time.
+ * Searches every configured country for each of the profile's target roles,
+ * saves genuinely new jobs (never a silent duplicate - same rule as manual
+ * entry), and scores each with AI. Costs roles x countries Adzuna calls per
+ * run, against a free quota of ~1,000 calls/month.
  *
- * @returns {{ newJobs: object[], counts: { fetched, newJobs, duplicates } }}
+ * @returns {{ jobsToProcess: object[], counts: { fetched, newJobs, duplicates } }}
+ * jobsToProcess is the new jobs plus known ones that only now got a score.
  */
 async function discoverJobs({ userId, profile, discoveryRunId, maxResultsPerQueryPerCountry = 10 }) {
-  const keyword = (profile.targetRoles && profile.targetRoles[0]) || 'Software Developer';
+  const savedRoles = (profile.targetRoles || []).filter(Boolean);
+  const keywords = savedRoles.length ? savedRoles : ['Software Developer'];
 
   const counts = { fetched: 0, newJobs: 0, duplicates: 0 };
-  const newJobs = [];
+  const jobsToProcess = [];
 
-  const results = await adzuna.searchJobsWorldwide({ keywords: keyword, resultsPerPage: maxResultsPerQueryPerCountry });
+  const results = [];
+  for (const keyword of keywords) {
+    results.push(...(await adzuna.searchJobsWorldwide({ keywords: keyword, resultsPerPage: maxResultsPerQueryPerCountry })));
+  }
   counts.fetched = results.length;
 
   for (const result of results) {
@@ -38,6 +50,11 @@ async function discoverJobs({ userId, profile, discoveryRunId, maxResultsPerQuer
     const duplicate = await findDuplicateJob({ userId, jobUrl: result.jobUrl, companyId: company._id, title: result.title });
     if (duplicate) {
       counts.duplicates += 1;
+      const needsScore = duplicate.discoveredBy === 'ai_auto' && duplicate.jobState === 'discovered' && duplicate.matchScore == null;
+      if (needsScore && String(duplicate.discoveryRunId) !== String(discoveryRunId)) {
+        await scoreJob({ profile, job: duplicate, companyName: company.name });
+        if (duplicate.matchScore != null) jobsToProcess.push(duplicate);
+      }
       continue;
     }
 
@@ -60,18 +77,13 @@ async function discoverJobs({ userId, profile, discoveryRunId, maxResultsPerQuer
       lastVerifiedAt: new Date(),
     });
 
-    const match = await aiJobMatchService.matchJob({ profile, job: { title: job.title, companyName: company.name, location: job.location, description: job.description } });
-    job.matchScore = match.matchScore;
-    job.matchExplanation = match.explanation;
-    job.matchingSkills = match.matchingSkills;
-    job.missingSkills = match.missingSkills;
-    await job.save();
+    await scoreJob({ profile, job, companyName: company.name });
 
     counts.newJobs += 1;
-    newJobs.push(job);
+    jobsToProcess.push(job);
   }
 
-  return { newJobs, counts };
+  return { jobsToProcess, counts };
 }
 
 module.exports = { discoverJobs };

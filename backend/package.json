@@ -11,6 +11,7 @@
     "test": "cross-env NODE_ENV=test jest --runInBand",
     "test:watch": "cross-env NODE_ENV=test jest --runInBand --watch",
     "seed": "node src/scripts/seed.js",
+    "migrate:resumes": "node src/scripts/migrateResumeFiles.js",
     "migrate:preview": "node src/scripts/importHistorical.js",
     "migrate:commit": "node src/scripts/importHistorical.js --commit"
   },

@@ -1,6 +1,5 @@
 const path = require('path');
 const fs = require('fs');
-const os = require('os');
 
 // pdf-parse (and pdfkit, used by resumePdfGenerator) depend on pdfjs-dist /
 // fontkit, which use dynamic import() and import.meta under the hood - Jest's
@@ -31,7 +30,7 @@ describe('Resume text extraction', () => {
 
   it('extracts and trims text from a PDF, and releases the parser afterward', async () => {
     const fixturePath = path.join(__dirname, 'fixtures', 'sample-resume.pdf');
-    const text = await extractText(fixturePath, 'application/pdf');
+    const text = await extractText(fs.readFileSync(fixturePath), 'application/pdf');
 
     expect(text).toBe('Mocked PDF text');
     expect(PDFParse).toHaveBeenCalledWith({ data: expect.any(Buffer) });
@@ -41,25 +40,13 @@ describe('Resume text extraction', () => {
   });
 
   it('extracts and trims text from a DOCX', async () => {
-    const tmpPath = path.join(os.tmpdir(), `zzz-test-docx-${Date.now()}.docx`);
-    fs.writeFileSync(tmpPath, Buffer.from('not a real docx - mammoth is mocked'));
-    try {
-      const text = await extractText(tmpPath, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-      expect(text).toBe('Mocked DOCX text');
-      expect(mammoth.extractRawText).toHaveBeenCalledWith({ buffer: expect.any(Buffer) });
-    } finally {
-      fs.unlinkSync(tmpPath);
-    }
+    const buffer = Buffer.from('not a real docx - mammoth is mocked');
+    const text = await extractText(buffer, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    expect(text).toBe('Mocked DOCX text');
+    expect(mammoth.extractRawText).toHaveBeenCalledWith({ buffer: expect.any(Buffer) });
   });
 
   it('returns an empty string for an unsupported file type, instead of throwing', async () => {
-    const tmpPath = path.join(os.tmpdir(), `zzz-test-unsupported-${Date.now()}.txt`);
-    fs.writeFileSync(tmpPath, 'plain text, not a real resume file type');
-    try {
-      const extracted = await extractText(tmpPath, 'text/plain');
-      expect(extracted).toBe('');
-    } finally {
-      fs.unlinkSync(tmpPath);
-    }
+    expect(await extractText(Buffer.from('plain text'), 'text/plain')).toBe('');
   });
 });

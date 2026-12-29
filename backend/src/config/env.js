@@ -13,6 +13,8 @@ function loadEnv() {
   const env = {
     NODE_ENV: process.env.NODE_ENV || 'development',
     PORT: Number(process.env.PORT) || 5000,
+    // Reverse proxies in front of the app: 0 when run directly, 1 on a typical host.
+    TRUST_PROXY_HOPS: Number(process.env.TRUST_PROXY_HOPS ?? (process.env.NODE_ENV === 'production' ? 1 : 0)) || 0,
     CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
     MONGODB_URI: process.env.MONGODB_URI,
     JWT_SECRET: process.env.JWT_SECRET,

@@ -10,7 +10,13 @@ export const api = axios.create({
 api.interceptors.response.use(
   (res) => res,
   (error) => {
-    const message = error.response?.data?.error?.message || error.message || 'Something went wrong';
+    const errPayload = error.response?.data?.error;
+    // Validation errors carry a details array of {path, message} per failing field - without this,
+    // every form in the app only ever shows the generic "Validation failed" with no indication of why.
+    const fieldDetails = Array.isArray(errPayload?.details)
+      ? errPayload.details.map((d) => (d.path ? `${d.path}: ${d.message}` : d.message)).join('; ')
+      : '';
+    const message = fieldDetails || errPayload?.message || error.message || 'Something went wrong';
     return Promise.reject({ ...error, message });
   }
 );

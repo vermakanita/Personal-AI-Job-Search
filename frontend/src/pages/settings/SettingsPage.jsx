@@ -18,9 +18,12 @@ function toCsv(arr) {
   return (arr || []).join(', ');
 }
 function fromCsv(str) {
+  // Splits on commas AND newlines, and strips a leading "Category: " label - so pasting a
+  // resume's whole multi-line skills block (e.g. "Frontend: React.js, Next.js\nBackend: Node.js")
+  // doesn't merge a category name into a neighboring skill instead of separating them.
   return str
-    .split(',')
-    .map((s) => s.trim())
+    .split(/[\n,]+/)
+    .map((s) => s.trim().replace(/^[A-Za-z][A-Za-z /&-]*:\s*/, '').trim())
     .filter(Boolean);
 }
 
@@ -81,6 +84,9 @@ export default function SettingsPage() {
         location: profile.location || '',
         totalExperience: profile.totalExperience || '',
         skills: toCsv(profile.skills),
+        linkedinUrl: profile.linkedinUrl || '',
+        githubUrl: profile.githubUrl || '',
+        portfolioUrl: profile.portfolioUrl || '',
         targetRoles: toCsv(profile.targetRoles),
         preferredLocations: toCsv(profile.preferredLocations),
         workModes: profile.workModes || [],
@@ -118,6 +124,9 @@ export default function SettingsPage() {
       location: form.location,
       totalExperience: form.totalExperience,
       skills: fromCsv(form.skills),
+      linkedinUrl: form.linkedinUrl,
+      githubUrl: form.githubUrl,
+      portfolioUrl: form.portfolioUrl,
       targetRoles: fromCsv(form.targetRoles),
       preferredLocations: fromCsv(form.preferredLocations),
       workModes: form.workModes,
@@ -179,6 +188,27 @@ export default function SettingsPage() {
         <div>
           <label className="label">Skills (comma separated)</label>
           <textarea className="input" rows={2} value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
+        </div>
+
+        <div>
+          <p className="text-xs text-slate-500">
+            Used in your Quick Apply LinkedIn/WhatsApp message drafts - only links you actually enter here are ever
+            included, never guessed.
+          </p>
+          <div className="mt-2 grid grid-cols-3 gap-4">
+            <div>
+              <label className="label">LinkedIn profile URL</label>
+              <input className="input" value={form.linkedinUrl} onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })} placeholder="https://linkedin.com/in/..." />
+            </div>
+            <div>
+              <label className="label">GitHub URL</label>
+              <input className="input" value={form.githubUrl} onChange={(e) => setForm({ ...form, githubUrl: e.target.value })} placeholder="https://github.com/..." />
+            </div>
+            <div>
+              <label className="label">Portfolio URL</label>
+              <input className="input" value={form.portfolioUrl} onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })} placeholder="https://..." />
+            </div>
+          </div>
         </div>
 
         <h2 className="text-sm font-semibold text-slate-700">Search preferences</h2>

@@ -33,6 +33,10 @@ const list = asyncHandler(async (req, res) => {
   if (q.location) filter.location = { $regex: q.location.trim(), $options: 'i' };
   if (q.minMatchScore) filter.matchScore = { ...filter.matchScore, $gte: Number(q.minMatchScore) };
   if (q.maxMatchScore) filter.matchScore = { ...filter.matchScore, $lte: Number(q.maxMatchScore) };
+  // region splits jobs by sourceCountry (set for AI-discovered jobs only; manually
+  // added jobs have '' and so appear in neither the Indian nor the Foreign tab).
+  if (q.region === 'in') filter.sourceCountry = 'in';
+  else if (q.region === 'foreign') filter.sourceCountry = { $nin: ['', 'in'] };
   if (q.discoveredFrom || q.discoveredTo) {
     filter.discoveredAt = {};
     if (q.discoveredFrom) filter.discoveredAt.$gte = new Date(q.discoveredFrom);

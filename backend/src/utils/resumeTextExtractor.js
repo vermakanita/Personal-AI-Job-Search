@@ -1,5 +1,3 @@
-const fs = require('fs');
-
 /**
  * Extracts plain text from an uploaded PDF or DOCX resume, so AI tailoring
  * has the candidate's real resume content to work from instead of only the
@@ -7,12 +5,11 @@ const fs = require('fs');
  * caller) for an unsupported type - the upload itself should not fail just
  * because extraction did.
  */
-async function extractText(absolutePath, mimeType) {
-  const buffer = fs.readFileSync(absolutePath);
-
+async function extractText(buffer, mimeType) {
   if (mimeType === 'application/pdf') {
+    // Parse a copy: pdfjs may take ownership of the memory it is given.
     const { PDFParse } = require('pdf-parse');
-    const parser = new PDFParse({ data: buffer });
+    const parser = new PDFParse({ data: Buffer.from(buffer) });
     try {
       const result = await parser.getText();
       return (result.text || '').trim();

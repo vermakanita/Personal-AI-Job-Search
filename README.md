@@ -193,7 +193,8 @@ alive — see "Deployment notes" below. Use **Sync now** for an on-demand sync r
    ADZUNA_COUNTRIES=all
    ```
    `ADZUNA_COUNTRIES` searches worldwide (all 19 countries Adzuna's API supports) by default. Set it to a
-   comma-separated subset (e.g. `in,us,gb`) to narrow the search.
+   comma-separated subset (e.g. `in,us,gb`) to narrow the search. Each run makes one call per target role per
+   country, so three roles worldwide is 57 calls — once a day would exceed the free ~1,000 calls/month.
 4. Restart the backend.
 
 **b. Turn on automation (off by default)**
@@ -208,8 +209,9 @@ alive — see "Deployment notes" below. Use **Sync now** for an on-demand sync r
 **c. Use it**
 
 - **AI Job Discovery** (left sidebar) → **Run now** for an on-demand cycle, or let the background scheduler run it
-  automatically every `DISCOVERY_INTERVAL_MINUTES` (default 1440 = once/day — a worldwide, 19-country run already
-  makes ~19 calls, so once a day keeps it well inside Adzuna's free ~1,000 calls/month quota).
+  automatically every `DISCOVERY_INTERVAL_MINUTES` (default 1440 = once/day — see the
+  quota note in step a before searching many roles or countries). Scoring is paced for Gemini's free tier, so a run
+  takes about 5 seconds per new job.
 - The **Discovered jobs** tab shows every job found, its match score, and exactly what happened: applied, HR email
   missing, skipped (low match/duplicate/cap reached), or failed.
 - The **Run history** tab shows every cycle's full counts — nothing about "how many jobs did it find, how many did
@@ -295,7 +297,15 @@ See `backend/.env.example`. Nothing there is a real secret — copy it to `.env`
 
 ## Deployment notes (for later)
 
-- **Frontend:** any static host (Vercel, Netlify) — `npm run build` in `frontend/` produces `dist/`.
+- **Simplest (one free Render web service):** in production the backend also serves `frontend/dist`, so the app and API
+  share one URL, which the `sameSite=lax` login cookie needs. Leave Root Directory blank and use:
+  - Build: `npm ci --include=dev --prefix frontend && npm run build --prefix frontend && npm ci --prefix backend`
+  - Start: `npm start --prefix backend`
+  - Env: your `.env` values except `PORT`, plus `NODE_ENV=production`, `VITE_API_URL=/api`,
+    `CLIENT_URL=https://<app>.onrender.com` and a matching `GOOGLE_REDIRECT_URI`
+- **Resume files** are stored in MongoDB, so they survive restarts. Copy files uploaded before this change with
+  `npm run migrate:resumes` in `backend/` (local files are kept).
+- **Frontend (hosted separately):** any static host (Vercel, Netlify) — `npm run build` in `frontend/` produces `dist/`.
 - **Backend:** any Node host (Render, Railway, etc.). Set the same env vars as `.env.example`, pointing
   `MONGODB_URI` at Atlas and `CLIENT_URL` at your deployed frontend URL.
 - **Scheduled automation** (Gmail sync, job discovery/auto-apply): do not rely on a free-tier host that sleeps or

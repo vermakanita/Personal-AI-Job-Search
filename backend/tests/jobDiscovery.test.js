@@ -61,6 +61,30 @@ describe('Automated job discovery', () => {
     expect(newJob.matchingSkills).toContain('Node.js');
   });
 
+  it('searches every target role, not just the first', async () => {
+    await agent.put('/api/profile').send({ targetRoles: ['Full stack developer', 'Backend developer'] });
+    adzuna.searchJobsWorldwide.mockResolvedValue([]);
+
+    await agent.post('/api/discovery/run-now');
+    expect(adzuna.searchJobsWorldwide.mock.calls.map(([args]) => args.keywords)).toEqual(['Full stack developer', 'Backend developer']);
+  });
+
+  it('scores a previously unscored job when it shows up again', async () => {
+    adzuna.searchJobsWorldwide.mockResolvedValue([
+      { sourceJobId: 's8', title: 'API Developer', companyName: 'RetryCo', description: 'Node.js role', location: 'Remote', country: 'in', jobUrl: 'https://jobs.example.com/retry', salaryMin: null, salaryMax: null },
+    ]);
+    aiJobMatchService.matchJob.mockResolvedValueOnce({ matchScore: null, explanation: 'AI matching failed', matchingSkills: [], missingSkills: [] });
+    await agent.post('/api/discovery/run-now');
+
+    aiJobMatchService.matchJob.mockResolvedValue({ matchScore: 80, explanation: 'Good fit', matchingSkills: ['Node.js'], missingSkills: [] });
+    const second = await agent.post('/api/discovery/run-now');
+    expect(second.body.data.counts).toMatchObject({ newJobs: 0, duplicates: 1, blockedNoEmail: 1 });
+    expect((await Job.findOne({ title: 'API Developer' })).matchScore).toBe(80);
+
+    await agent.post('/api/discovery/run-now');
+    expect(aiJobMatchService.matchJob).toHaveBeenCalledTimes(2);
+  });
+
   it('auto-applies when automation is on, a genuine email is in the description, and the match score clears the threshold', async () => {
     await agent.put('/api/profile').send({ automation: { enabled: true, matchScoreThreshold: 70, dailySendCap: 10 } });
 

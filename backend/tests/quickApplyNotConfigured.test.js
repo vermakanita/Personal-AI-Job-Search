@@ -34,4 +34,20 @@ describe('Quick Apply - honest "not configured" behavior', () => {
     expect(res.status).toBe(501);
     expect(res.body.error.message).toMatch(/AI_PROVIDER|AI_API_KEY/);
   });
+
+  it('responds 501 from /extract too (never guesses at a job post without AI)', async () => {
+    const res = await agent.post('/api/quick-apply/extract').send({ postText: 'We are hiring a Backend Developer, email hr@co.com' });
+
+    expect(res.status).toBe(501);
+    expect(res.body.error.message).toMatch(/AI_PROVIDER|AI_API_KEY/);
+  });
+
+  it('responds 501 from /social-drafts too (never fabricates an outreach message without AI)', async () => {
+    const res = await agent
+      .post('/api/quick-apply/social-drafts')
+      .send({ jobTitle: 'Backend Developer', companyName: 'QuickApplyCo', jobDescription: 'We need a backend developer.' });
+
+    expect(res.status).toBe(501);
+    expect(res.body.error.message).toMatch(/AI_PROVIDER|AI_API_KEY/);
+  });
 });

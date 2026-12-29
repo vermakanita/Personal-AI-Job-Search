@@ -11,16 +11,22 @@ import Modal from '../../components/common/Modal';
 import JobForm from './JobForm';
 
 const JOB_STATES = ['discovered', 'saved', 'ignored', 'applied', 'not_relevant', 'archived'];
+const REGION_TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'in', label: 'Indian jobs' },
+  { value: 'foreign', label: 'Foreign jobs' },
+];
 
 export default function JobList() {
   const [page, setPage] = useState(1);
+  const [region, setRegion] = useState('all');
   const [filters, setFilters] = useState({ search: '', jobState: '', workMode: '' });
   const [createOpen, setCreateOpen] = useState(false);
   const [duplicateInfo, setDuplicateInfo] = useState(null);
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['jobs', page, filters],
+    queryKey: ['jobs', page, filters, region],
     queryFn: () =>
       jobsApi.list({
         page,
@@ -28,6 +34,8 @@ export default function JobList() {
         search: filters.search || undefined,
         jobState: filters.jobState || undefined,
         workMode: filters.workMode || undefined,
+        minMatchScore: 1,
+        region: region === 'all' ? undefined : region,
       }),
   });
 
@@ -57,6 +65,23 @@ export default function JobList() {
         <button className="btn-primary" onClick={() => setCreateOpen(true)}>
           + Add job
         </button>
+      </div>
+
+      <div className="flex gap-1 border-b border-slate-200">
+        {REGION_TABS.map((t) => (
+          <button
+            key={t.value}
+            onClick={() => {
+              setPage(1);
+              setRegion(t.value);
+            }}
+            className={`px-3 py-2 text-sm font-medium ${
+              region === t.value ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
       <div className="card flex flex-wrap items-center gap-3 p-3">
